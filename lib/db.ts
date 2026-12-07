@@ -1,5 +1,5 @@
 import "server-only";
-import { BlobPreconditionFailedError, get, head, put } from "@vercel/blob";
+import { get, put } from "@vercel/blob";
 import { randomBytes } from "crypto";
 import fs from "fs";
 import path from "path";
@@ -85,42 +85,30 @@ function writeFileDb(db: Database) {
   fs.writeFileSync(DB_PATH, JSON.stringify(db, null, 2));
 }
 
-function etagMismatch(error: unknown) {
-  return error instanceof BlobPreconditionFailedError || (error instanceof Error && error.message.includes("ETag mismatch"));
-}
-
-async function readBlobDb(): Promise<{ db: Database; etag?: string }> {
+async function readBlobDb(): Promise<Database> {
   const result = await get(BLOB_PATH, { access: "private", useCache: false });
   if (!result || result.statusCode !== 200 || !result.stream) {
     const db = normalize(createSeed());
-    const saved = await writeBlobDb(db);
-    return { db, etag: saved };
+    await writeBlobDb(db);
+    return db;
   }
   const text = await new Response(result.stream).text();
-  let etag: string | undefined;
-  try {
-    etag = (await head(result.blob.url)).etag;
-  } catch {
-    etag = undefined;
-  }
-  return { db: normalize(JSON.parse(text) as Database), etag };
+  return normalize(JSON.parse(text) as Database);
 }
 
-async function writeBlobDb(db: Database, etag?: string) {
-  const saved = await put(BLOB_PATH, JSON.stringify(db), {
+async function writeBlobDb(db: Database) {
+  await put(BLOB_PATH, JSON.stringify(db), {
     access: "private",
     addRandomSuffix: false,
     allowOverwrite: true,
     contentType: "application/json",
     cacheControlMaxAge: 60,
-    ...(etag ? { ifMatch: etag } : {}),
   });
-  return saved.etag;
 }
 
 export async function readDb(): Promise<Database> {
   if (!blobEnabled()) return readFileDb();
-  return (await readBlobDb()).db;
+  return readBlobDb();
 }
 
 export async function writeDb(db: Database) {
@@ -138,17 +126,9 @@ export async function updateDb(mutate: (db: Database) => void) {
     writeFileDb(db);
     return;
   }
-  for (let attempt = 0; attempt < 4; attempt += 1) {
-    const { db, etag } = await readBlobDb();
-    mutate(db);
-    try {
-      await writeBlobDb(db, attempt < 3 ? etag : undefined);
-      return;
-    } catch (error) {
-      if (etagMismatch(error) && attempt < 3) continue;
-      throw error;
-    }
-  }
+  const db = await readBlobDb();
+  mutate(db);
+  await writeBlobDb(db);
 }
 
 export function nid(prefix: string) {
