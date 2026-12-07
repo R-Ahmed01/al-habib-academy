@@ -10,13 +10,15 @@ import { fieldClass, labelClass } from "./ui";
 export function BookingForm({
   lang,
   days,
+  defaultLocation = "online",
 }: {
   lang: Lang;
   days: { day: string; slots: { startsAt: string; label: string }[] }[];
+  defaultLocation?: LessonLocation;
 }) {
   const t = (key: Parameters<typeof translate>[1]) => translate(lang, key);
   const [kind, setKind] = useState<LessonKind>("tajweed");
-  const [location, setLocation] = useState<LessonLocation>("online");
+  const [location, setLocation] = useState<LessonLocation>(defaultLocation);
   const [format, setFormat] = useState<LessonFormat>("individual");
   const [members, setMembers] = useState([{ name: "", phone: "", email: "" }]);
 

@@ -40,7 +40,7 @@ export interface User {
   email: string;
   passwordHash: string;
   phone: string;
-  preferredPlatform: Platform;
+  preferredPlatform: LessonLocation;
   yearGroup: string;
   teacherId?: string;
   createdAt: string;

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Badge } from "@/components/ui";
 import { apologizeForLesson } from "@/lib/actions";
 import { readDb } from "@/lib/db";
-import { formatWhen, greeting, isLondonToday, platformLabel } from "@/lib/format";
+import { formatWhen, greeting, isLondonToday } from "@/lib/format";
 import { getLocale } from "@/lib/locale";
 import { presentCourse } from "@/lib/localize";
 import { requireUser } from "@/lib/auth";
@@ -30,7 +30,7 @@ export default async function PortalHome() {
       <div>
         <h1 className="font-display text-4xl tracking-tight">{greeting(user.name, lang)}</h1>
         <p className="mt-2 text-muted">
-          {t("lessonsUse")} {platformLabel(user.preferredPlatform)} {t("unlessPick")}
+          {t("lessonsUse")} {user.preferredPlatform === "in_person" ? t("inPerson") : t("online")} {t("unlessPick")}
         </p>
       </div>
       <div className="grid gap-3 sm:grid-cols-3">

@@ -51,7 +51,7 @@ function BookingFields({
           Where
           <select name="location" required defaultValue={booking?.location === "in_person" ? "in_person" : "online"} className={fieldClass}>
             <option value="online">Online</option>
-            <option value="in_person">In Person</option>
+            <option value="in_person">Onsite</option>
           </select>
         </label>
         <label className={labelClass}>

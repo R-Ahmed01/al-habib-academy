@@ -26,6 +26,10 @@ function platformOf(value: string): Platform | null {
   return PLATFORMS.some((item) => item.id === value) ? (value as Platform) : null;
 }
 
+function placeOf(value: string): LessonLocation | null {
+  return value === "online" || value === "in_person" ? value : null;
+}
+
 function safeNext(value: string) {
   if (!value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) return "";
   return value;
@@ -60,14 +64,14 @@ export async function signup(_prev: ActionState, formData: FormData): Promise<Ac
   const password = str(formData, "password");
   const phone = str(formData, "phone");
   const yearGroup = str(formData, "yearGroup");
-  const platform = platformOf(str(formData, "platform"));
+  const place = placeOf(str(formData, "platform"));
   const next = safeNext(str(formData, "next"));
 
   if (name.length < 2) return { error: "Please add your name." };
   if (!/^[a-z0-9._]{3,20}$/.test(username)) return { error: "Username: 3–20 letters or numbers." };
   if (!isEmail(email)) return { error: "That email does not look right." };
   if (password.length < 8) return { error: "Use at least 8 characters for the password." };
-  if (!platform) return { error: "Choose where you would like lessons to happen." };
+  if (!place) return { error: "Choose online or onsite." };
   if ((await readDb()).users.some((user) => user.email === email || user.username === username)) {
     return { error: "That username or email is already in use. Log in instead." };
   }
@@ -82,7 +86,7 @@ export async function signup(_prev: ActionState, formData: FormData): Promise<Ac
       email,
       passwordHash: hashPassword(password),
       phone,
-      preferredPlatform: platform,
+      preferredPlatform: place,
       yearGroup,
       createdAt: new Date().toISOString(),
     });
@@ -399,16 +403,16 @@ export async function updateProfile(_prev: ActionState, formData: FormData): Pro
   const name = str(formData, "name");
   const phone = str(formData, "phone");
   const yearGroup = str(formData, "yearGroup");
-  const platform = platformOf(str(formData, "platform"));
+  const place = placeOf(str(formData, "platform"));
   if (name.length < 2) return { error: "Please add your name." };
-  if (!platform) return { error: "Choose a preferred app." };
+  if (!place) return { error: "Choose online or onsite." };
   await updateDb((db) => {
     const row = db.users.find((item) => item.id === user.id);
     if (!row) return;
     row.name = name;
     row.phone = phone;
     row.yearGroup = yearGroup;
-    row.preferredPlatform = platform;
+    row.preferredPlatform = place;
     db.bookings.forEach((booking) => {
       if (booking.studentId === user.id && booking.platform === "whatsapp" && booking.status === "scheduled") {
         booking.meetingDetail = phone ? `WhatsApp call to ${phone}` : "";
@@ -665,7 +669,7 @@ export async function createTeacher(_prev: ActionState, formData: FormData): Pro
       email,
       passwordHash: hashPassword(password),
       phone: "",
-      preferredPlatform: "zoom",
+      preferredPlatform: "online",
       yearGroup: "",
       teacherId,
       createdAt: new Date().toISOString(),
@@ -796,11 +800,11 @@ async function readStudentInput(formData: FormData, currentId = "") {
   const email = str(formData, "email").toLowerCase();
   const phone = str(formData, "phone");
   const yearGroup = str(formData, "yearGroup");
-  const platform = platformOf(str(formData, "platform"));
+  const place = placeOf(str(formData, "platform"));
   const password = str(formData, "password");
   if (name.length < 2) return { error: "Add the student’s name." };
   if (!isEmail(email)) return { error: "That email does not look right." };
-  if (!platform) return { error: "Choose a preferred app." };
+  if (!place) return { error: "Choose online or onsite." };
   if (password && password.length < 8) return { error: "Passwords need at least 8 characters." };
   const db = await readDb();
   if (db.users.some((user) => user.email === email && user.id !== currentId)) {
@@ -808,7 +812,7 @@ async function readStudentInput(formData: FormData, currentId = "") {
   }
   const known = new Set(db.courses.map((course) => course.id));
   const courseIds = [...new Set(formData.getAll("courseId").map(String))].filter((id) => known.has(id));
-  return { value: { name, email, phone, yearGroup, platform, password, courseIds } };
+  return { value: { name, email, phone, yearGroup, place, password, courseIds } };
 }
 
 function replaceEnrollments(db: import("./types").Database, studentId: string, courseIds: string[]) {
@@ -833,7 +837,7 @@ export async function createStudent(_prev: ActionState, formData: FormData): Pro
       email: parsed.value.email,
       passwordHash: hashPassword(parsed.value.password),
       phone: parsed.value.phone,
-      preferredPlatform: parsed.value.platform,
+      preferredPlatform: parsed.value.place,
       yearGroup: parsed.value.yearGroup,
       createdAt: new Date().toISOString(),
     });
@@ -857,7 +861,7 @@ export async function updateStudent(_prev: ActionState, formData: FormData): Pro
     student.email = parsed.value.email;
     student.phone = parsed.value.phone;
     student.yearGroup = parsed.value.yearGroup;
-    student.preferredPlatform = parsed.value.platform;
+    student.preferredPlatform = parsed.value.place;
     if (parsed.value.password) student.passwordHash = hashPassword(parsed.value.password);
     replaceEnrollments(db, id, parsed.value.courseIds);
   });

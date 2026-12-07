@@ -1,3 +1,4 @@
+import { MonthCalendar, parseMonth } from "@/components/month-calendar";
 import { PasswordForm } from "@/components/password-form";
 import { ProgressForm } from "@/components/progress-form";
 import { StateForm, SubmitButton } from "@/components/forms";
@@ -12,9 +13,11 @@ import { presentCourse } from "@/lib/localize";
 
 export const metadata = { title: "Schedule" };
 
-export default async function TeachPage() {
+export default async function TeachPage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
   const user = await requireUser(["teacher"]);
   const { lang, t } = await getLocale();
+  const { month } = await searchParams;
+  const shown = parseMonth(month);
   const db = (await readDb());
   const notes = db.notifications.filter((item) => item.userId === user.id && !item.read);
   const students = db.users.filter((item) => item.role === "student");
@@ -28,6 +31,17 @@ export default async function TeachPage() {
         <h1 className="font-display text-4xl tracking-tight">{t("scheduleTitle")}</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">{t("scheduleIntro")}</p>
       </div>
+      <MonthCalendar
+        year={shown.year}
+        month={shown.month}
+        lang={lang}
+        bookings={bookings.map((booking) => ({
+          id: booking.id,
+          startsAt: booking.startsAt,
+          studentName: db.users.find((item) => item.id === booking.studentId)?.name ?? t("studentLabel"),
+          pending: booking.approval === "pending",
+        }))}
+      />
       {notes.length ? (
         <section className="rounded-3xl border border-gold bg-gold/40 p-5">
           <div className="flex items-center justify-between gap-3">
@@ -56,7 +70,7 @@ export default async function TeachPage() {
         const student = db.users.find((item) => item.id === booking.studentId);
         const course = db.courses.find((item) => item.id === booking.courseId);
         return (
-          <article key={booking.id} className="rounded-3xl border border-line bg-card p-5">
+          <article id={`booking-${booking.id}`} key={booking.id} className="scroll-mt-24 rounded-3xl border border-line bg-card p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="font-display text-2xl tracking-tight">{course ? presentCourse(course, lang).title : ""}</h2>

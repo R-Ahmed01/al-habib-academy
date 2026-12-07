@@ -35,6 +35,8 @@ function normalize(raw: Database): Database {
   const used = new Set(raw.users.map((user) => user.username).filter(Boolean));
   for (const user of raw.users) {
     if ((user.role as string) === "admin") user.role = "developer";
+    const place = user.preferredPlatform as string;
+    if (place !== "online" && place !== "in_person") user.preferredPlatform = "online";
     if (!user.username) {
       let next = usernameFrom(user);
       while (used.has(next)) next = `${next}2`;

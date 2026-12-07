@@ -42,7 +42,11 @@ export default async function BookPage() {
       </div>
       {user.phone.trim().length < 8 ? <Notice tone="warn">{t("addPhone")}</Notice> : null}
       {slots.length && teacher ? (
-        <BookingForm lang={lang} days={[...groups.entries()].map(([day, daySlots]) => ({ day, slots: daySlots }))} />
+        <BookingForm
+          lang={lang}
+          defaultLocation={user.preferredPlatform === "in_person" ? "in_person" : "online"}
+          days={[...groups.entries()].map(([day, daySlots]) => ({ day, slots: daySlots }))}
+        />
       ) : (
         <p className="text-muted">{t("noTimes")}</p>
       )}

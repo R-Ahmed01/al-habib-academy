@@ -5,7 +5,7 @@ import { OpenTrialButton } from "@/components/trial-button";
 import { Avatar, Badge, Notice } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
 import { readDb } from "@/lib/db";
-import { dayName, durationLabel, minutesToHHMM, money, platformLabel } from "@/lib/format";
+import { dayName, durationLabel, minutesToHHMM, money } from "@/lib/format";
 import { fill } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
 import { presentCourse, presentTeacher } from "@/lib/localize";
@@ -80,7 +80,7 @@ export default async function CoursePage({
         <p className="text-sm text-muted">{fill(t("perDuration"), { duration: durationLabel(course.durationMinutes, lang) })}</p>
         <p className="mt-4 text-sm leading-6 text-muted">
           {t("bookApps")}
-          {user?.role === "student" ? ` ${fill(t("preferenceLine"), { app: platformLabel(user.preferredPlatform) })}` : ""}
+          {user?.role === "student" ? ` ${fill(t("preferenceLine"), { app: user.preferredPlatform === "in_person" ? t("inPerson") : t("online") })}` : ""}
         </p>
         <div className="mt-6 grid gap-3">
           {user?.role === "student" && enrolled ? (

@@ -3,7 +3,6 @@ import { Notice, fieldClass, labelClass } from "@/components/ui";
 import { createStudent, deleteStudent, updateStudent } from "@/lib/actions";
 import { requireUser } from "@/lib/auth";
 import { readDb } from "@/lib/db";
-import { PLATFORMS } from "@/lib/format";
 import type { User } from "@/lib/types";
 
 export const metadata = { title: "Students" };
@@ -31,13 +30,10 @@ function StudentFields({ student, courses, enrolled }: { student?: User; courses
         </label>
       </div>
       <label className={labelClass}>
-        Preferred app
-        <select name="platform" required defaultValue={student?.preferredPlatform ?? "whatsapp"} className={fieldClass}>
-          {PLATFORMS.map((platform) => (
-            <option key={platform.id} value={platform.id}>
-              {platform.label}
-            </option>
-          ))}
+        Where should the lesson happen?
+        <select name="platform" required defaultValue={student?.preferredPlatform === "in_person" ? "in_person" : "online"} className={fieldClass}>
+          <option value="online">Online</option>
+          <option value="in_person">Onsite</option>
         </select>
       </label>
       <fieldset>
