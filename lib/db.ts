@@ -1,5 +1,5 @@
 import "server-only";
-import { BlobPreconditionFailedError, get, put } from "@vercel/blob";
+import { BlobPreconditionFailedError, get, head, put } from "@vercel/blob";
 import { randomBytes } from "crypto";
 import fs from "fs";
 import path from "path";
@@ -85,19 +85,29 @@ function writeFileDb(db: Database) {
   fs.writeFileSync(DB_PATH, JSON.stringify(db, null, 2));
 }
 
+function etagMismatch(error: unknown) {
+  return error instanceof BlobPreconditionFailedError || (error instanceof Error && error.message.includes("ETag mismatch"));
+}
+
 async function readBlobDb(): Promise<{ db: Database; etag?: string }> {
   const result = await get(BLOB_PATH, { access: "private", useCache: false });
   if (!result || result.statusCode !== 200 || !result.stream) {
     const db = normalize(createSeed());
-    await writeBlobDb(db);
-    return { db };
+    const saved = await writeBlobDb(db);
+    return { db, etag: saved };
   }
   const text = await new Response(result.stream).text();
-  return { db: normalize(JSON.parse(text) as Database), etag: result.blob.etag };
+  let etag: string | undefined;
+  try {
+    etag = (await head(result.blob.url)).etag;
+  } catch {
+    etag = undefined;
+  }
+  return { db: normalize(JSON.parse(text) as Database), etag };
 }
 
 async function writeBlobDb(db: Database, etag?: string) {
-  await put(BLOB_PATH, JSON.stringify(db), {
+  const saved = await put(BLOB_PATH, JSON.stringify(db), {
     access: "private",
     addRandomSuffix: false,
     allowOverwrite: true,
@@ -105,6 +115,7 @@ async function writeBlobDb(db: Database, etag?: string) {
     cacheControlMaxAge: 60,
     ...(etag ? { ifMatch: etag } : {}),
   });
+  return saved.etag;
 }
 
 export async function readDb(): Promise<Database> {
@@ -131,10 +142,10 @@ export async function updateDb(mutate: (db: Database) => void) {
     const { db, etag } = await readBlobDb();
     mutate(db);
     try {
-      await writeBlobDb(db, etag);
+      await writeBlobDb(db, attempt < 3 ? etag : undefined);
       return;
     } catch (error) {
-      if (error instanceof BlobPreconditionFailedError && attempt < 3) continue;
+      if (etagMismatch(error) && attempt < 3) continue;
       throw error;
     }
   }
