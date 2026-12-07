@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-cormorant), Georgia, serif;
+  --font-arabic: var(--font-naskh), "Noto Naskh Arabic", serif;
+  --color-paper: #f3efe3;
+  --color-ink: #14241c;
+  --color-muted: #5c6a60;
+  --color-line: #ddd2bc;
+  --color-card: #fbf8f1;
+  --color-persimmon: #8a6230;
+  --color-persimmon-deep: #6b4b22;
+  --color-pine: #0e3b30;
+  --color-pine-soft: #e5f0ea;
+  --color-gold: #e8d7a8;
+}
+
+body {
+  background-color: #f3efe3;
+  background-image:
+    radial-gradient(920px 440px at 100% -8%, rgba(232, 215, 168, 0.55), transparent 56%),
+    linear-gradient(30deg, rgba(14, 59, 48, 0.04) 1px, transparent 1px),
+    linear-gradient(150deg, rgba(14, 59, 48, 0.04) 1px, transparent 1px);
+  background-size: auto, 32px 56px, 32px 56px;
+}
+
+h1,
+h2,
+h3,
+.font-display {
+  font-weight: 600;
+}
+
+::selection {
+  background: #e8d7a8;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: #0e3b30;
+}
+
+#site-menu[data-open="true"] {
+  transform: translateX(0);
+}
+
+#site-menu[data-open="false"] {
+  transform: translateX(100%);
+}
+
+html[dir="rtl"] #site-menu[data-open="false"] {
+  transform: translateX(-100%);
+}
