@@ -69,7 +69,7 @@ function StudentFields({ student, courses, enrolled }: { student?: User; courses
 export default async function StudentsPage({ searchParams }: { searchParams: Promise<{ deleted?: string }> }) {
   await requireUser(["admin"]);
   const { deleted } = await searchParams;
-  const db = readDb();
+  const db = (await readDb());
   const students = db.users.filter((user) => user.role === "student").sort((a, b) => a.name.localeCompare(b.name));
   const courses = db.courses.map((course) => ({ id: course.id, title: course.title }));
 

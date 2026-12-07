@@ -9,7 +9,7 @@ export const metadata = { title: "Courses" };
 export default async function CoursesPage({ searchParams }: { searchParams: Promise<{ subject?: string }> }) {
   const { subject } = await searchParams;
   const { lang, t } = await getLocale();
-  const db = readDb();
+  const db = (await readDb());
   const published = db.courses.filter((course) => course.published);
   const subjects = [...new Set(published.map((course) => course.subject))];
   const courses = subject ? published.filter((course) => course.subject === subject) : published;

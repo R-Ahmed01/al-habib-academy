@@ -19,7 +19,7 @@ function tone(attendance: Attendance) {
 export default async function AttendancePage() {
   const user = await requireUser(["student"]);
   const { lang, t } = await getLocale();
-  const db = readDb();
+  const db = (await readDb());
   const rows = db.bookings
     .filter((item) => item.studentId === user.id && item.status !== "cancelled")
     .sort((a, b) => b.startsAt.localeCompare(a.startsAt));

@@ -95,7 +95,7 @@ function BookingFields({
 export default async function BookingsPage({ searchParams }: { searchParams: Promise<{ deleted?: string }> }) {
   await requireUser(["admin"]);
   const { deleted } = await searchParams;
-  const db = readDb();
+  const db = (await readDb());
   const students = db.users.filter((user) => user.role === "student").map((user) => ({ id: user.id, name: user.name }));
   const courses = db.courses.map((course) => ({ id: course.id, title: course.title }));
   const bookings = [...db.bookings].sort((a, b) => b.startsAt.localeCompare(a.startsAt));

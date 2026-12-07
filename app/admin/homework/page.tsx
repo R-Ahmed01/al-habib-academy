@@ -10,7 +10,7 @@ export const metadata = { title: "Homework" };
 export default async function AdminHomeworkPage({ searchParams }: { searchParams: Promise<{ deleted?: string }> }) {
   await requireUser(["admin"]);
   const { deleted } = await searchParams;
-  const db = readDb();
+  const db = (await readDb());
   const students = db.users.filter((user) => user.role === "student");
   const homework = [...db.homework].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 

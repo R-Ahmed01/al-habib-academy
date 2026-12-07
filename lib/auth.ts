@@ -38,7 +38,7 @@ export async function getCurrentUser(): Promise<User | null> {
   const jar = await cookies();
   const userId = userIdFromToken(jar.get(COOKIE)?.value);
   if (!userId) return null;
-  return readDb().users.find((user) => user.id === userId) ?? null;
+  return (await readDb()).users.find((user) => user.id === userId) ?? null;
 }
 
 export async function setSession(userId: string) {

@@ -15,7 +15,7 @@ export const metadata = { title: "Schedule" };
 export default async function TeachPage() {
   const user = await requireUser(["teacher"]);
   const { lang, t } = await getLocale();
-  const db = readDb();
+  const db = (await readDb());
   const notes = db.notifications.filter((item) => item.userId === user.id && !item.read);
   const students = db.users.filter((item) => item.role === "student");
   const bookings = db.bookings

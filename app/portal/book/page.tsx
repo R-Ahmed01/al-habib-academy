@@ -15,7 +15,7 @@ export default async function BookPage() {
   if (!user) redirect("/login?next=/portal/book");
   if (user.role !== "student" && user.role !== "developer") redirect(homeFor(user.role));
   const { lang, t } = await getLocale();
-  const db = readDb();
+  const db = (await readDb());
   const teacher = db.teachers[0];
   const minutes = LESSONS[0]?.minutes ?? 45;
   const slots = teacher

@@ -13,7 +13,7 @@ export const metadata = { title: "Homework" };
 export default async function HomeworkPage() {
   const user = await requireUser(["student"]);
   const { lang, t } = await getLocale();
-  const db = readDb();
+  const db = (await readDb());
   const items = db.homework
     .filter((item) => item.studentId === user.id)
     .sort((a, b) => a.dueAt.localeCompare(b.dueAt));

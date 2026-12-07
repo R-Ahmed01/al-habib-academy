@@ -21,7 +21,7 @@ export default async function AdminHome({
   const user = await requireUser(["admin"]);
   const params = await searchParams;
   const { lang, t } = await getLocale();
-  const db = readDb();
+  const db = (await readDb());
   const students = db.users.filter((item) => item.role === "student").sort((a, b) => a.name.localeCompare(b.name));
   const appointments = [...db.bookings].sort((a, b) => a.startsAt.localeCompare(b.startsAt));
   const notes = db.notifications.filter((item) => item.userId === user.id && !item.read);

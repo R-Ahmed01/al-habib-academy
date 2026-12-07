@@ -12,7 +12,7 @@ export default async function ResetPage({ searchParams }: { searchParams: Promis
   const { lang, t } = await getLocale();
   const user = await getCurrentUser();
   if (user) redirect(homeFor(user.role));
-  const current = activeReset(token);
+  const current = await activeReset(token);
 
   return (
     <div className="mx-auto max-w-xl px-5 py-14">

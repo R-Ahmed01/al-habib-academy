@@ -25,7 +25,7 @@ export const dynamic = "force-dynamic";
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const { lang, dir } = await getLocale();
-  const db = readDb();
+  const db = (await readDb());
   const courses = db.courses
     .filter((course) => course.published)
     .map((course) => ({ id: course.id, title: presentCourse(course, lang).title, days: trialDays(db, course.id, lang) }));

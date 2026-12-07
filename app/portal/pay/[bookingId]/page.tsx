@@ -15,7 +15,7 @@ export default async function CheckoutPage({ params }: { params: Promise<{ booki
   const user = await requireUser(["student"]);
   const { bookingId } = await params;
   const { lang, t } = await getLocale();
-  const db = readDb();
+  const db = (await readDb());
   const booking = db.bookings.find((item) => item.id === bookingId && item.studentId === user.id);
   if (!booking || booking.status === "cancelled") notFound();
   const gbp = lessonById(booking.lessonKind)?.gbp ?? db.courses.find((item) => item.id === booking.courseId)?.costPerSession ?? 25;

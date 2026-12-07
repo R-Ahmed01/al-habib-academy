@@ -69,7 +69,7 @@ function TrialFields({
 export default async function TrialsPage({ searchParams }: { searchParams: Promise<{ deleted?: string }> }) {
   await requireUser(["admin"]);
   const { deleted } = await searchParams;
-  const db = readDb();
+  const db = (await readDb());
   const courses = db.courses.map((course) => ({ id: course.id, title: course.title }));
 
   return (

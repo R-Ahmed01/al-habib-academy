@@ -12,7 +12,7 @@ export default async function PayPage({ searchParams }: { searchParams: Promise<
   const user = await requireUser(["student"]);
   const { paid } = await searchParams;
   const { lang, t } = await getLocale();
-  const db = readDb();
+  const db = (await readDb());
   const unpaid = db.bookings
     .filter((item) => item.studentId === user.id && item.status !== "cancelled" && item.paymentStatus === "unpaid")
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt));

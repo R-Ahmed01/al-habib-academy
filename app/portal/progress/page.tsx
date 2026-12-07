@@ -15,7 +15,7 @@ function label(status: ProgressStatus, t: (key: "learning" | "memorized" | "need
 export default async function ProgressPage() {
   const user = await requireUser(["student"]);
   const { t } = await getLocale();
-  const rows = readDb()
+  const rows = (await readDb())
     .progress.filter((item) => item.studentId === user.id)
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 

@@ -1,4 +1,5 @@
 import "server-only";
+import { BlobPreconditionFailedError, get, put } from "@vercel/blob";
 import { randomBytes } from "crypto";
 import fs from "fs";
 import path from "path";
@@ -8,6 +9,11 @@ import type { Booking, Database, User } from "./types";
 const ZOOM = "https://zoom.us/j/alhabib-demo";
 
 const DB_PATH = path.join(process.cwd(), "data", "db.json");
+const BLOB_PATH = "academy/db.json";
+
+function blobEnabled() {
+  return Boolean(process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN);
+}
 
 function ensure() {
   if (fs.existsSync(DB_PATH)) return;
@@ -69,20 +75,69 @@ function normalize(raw: Database): Database {
   return raw;
 }
 
-export function readDb(): Database {
+function readFileDb(): Database {
   ensure();
   return normalize(JSON.parse(fs.readFileSync(DB_PATH, "utf8")) as Database);
 }
 
-export function writeDb(db: Database) {
+function writeFileDb(db: Database) {
   fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
   fs.writeFileSync(DB_PATH, JSON.stringify(db, null, 2));
 }
 
-export function updateDb(mutate: (db: Database) => void) {
-  const db = readDb();
-  mutate(db);
-  writeDb(db);
+async function readBlobDb(): Promise<{ db: Database; etag?: string }> {
+  const result = await get(BLOB_PATH, { access: "private", useCache: false });
+  if (!result || result.statusCode !== 200 || !result.stream) {
+    const db = normalize(createSeed());
+    await writeBlobDb(db);
+    return { db };
+  }
+  const text = await new Response(result.stream).text();
+  return { db: normalize(JSON.parse(text) as Database), etag: result.blob.etag };
+}
+
+async function writeBlobDb(db: Database, etag?: string) {
+  await put(BLOB_PATH, JSON.stringify(db), {
+    access: "private",
+    addRandomSuffix: false,
+    allowOverwrite: true,
+    contentType: "application/json",
+    cacheControlMaxAge: 60,
+    ...(etag ? { ifMatch: etag } : {}),
+  });
+}
+
+export async function readDb(): Promise<Database> {
+  if (!blobEnabled()) return readFileDb();
+  return (await readBlobDb()).db;
+}
+
+export async function writeDb(db: Database) {
+  if (!blobEnabled()) {
+    writeFileDb(db);
+    return;
+  }
+  await writeBlobDb(db);
+}
+
+export async function updateDb(mutate: (db: Database) => void) {
+  if (!blobEnabled()) {
+    const db = readFileDb();
+    mutate(db);
+    writeFileDb(db);
+    return;
+  }
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const { db, etag } = await readBlobDb();
+    mutate(db);
+    try {
+      await writeBlobDb(db, etag);
+      return;
+    } catch (error) {
+      if (error instanceof BlobPreconditionFailedError && attempt < 3) continue;
+      throw error;
+    }
+  }
 }
 
 export function nid(prefix: string) {

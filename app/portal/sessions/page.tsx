@@ -18,7 +18,7 @@ export default async function SessionsPage({
   const user = await requireUser(["student"]);
   const params = await searchParams;
   const { lang, t } = await getLocale();
-  const db = readDb();
+  const db = (await readDb());
   const bookings = db.bookings.filter((item) => item.studentId === user.id).sort((a, b) => b.startsAt.localeCompare(a.startsAt));
   const kindLabel = (kind: string) => translate(lang, (kind === "memorization" || kind === "revision" || kind === "tajweed" ? kind : "tajweed") as CopyKey);
 

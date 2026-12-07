@@ -10,7 +10,7 @@ export const metadata = { title: "Homework" };
 export default async function TeachHomeworkPage({ searchParams }: { searchParams: Promise<{ deleted?: string }> }) {
   const { deleted } = await searchParams;
   const user = await requireUser(["teacher"]);
-  const db = readDb();
+  const db = (await readDb());
   const courses = db.courses.filter((course) => user.role === "developer" || course.teacherId === user.teacherId);
   const courseIds = new Set(courses.map((course) => course.id));
   const studentIds = [

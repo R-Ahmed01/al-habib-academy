@@ -13,7 +13,7 @@ import { enroll } from "@/lib/actions";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const course = readDb().courses.find((item) => item.slug === slug);
+  const course = (await readDb()).courses.find((item) => item.slug === slug);
   return { title: course?.title ?? "Course" };
 }
 
@@ -27,7 +27,7 @@ export default async function CoursePage({
   const { slug } = await params;
   const { joined } = await searchParams;
   const { lang, t } = await getLocale();
-  const db = readDb();
+  const db = (await readDb());
   const stored = db.courses.find((item) => item.slug === slug && item.published);
   if (!stored) notFound();
   const course = presentCourse(stored, lang);

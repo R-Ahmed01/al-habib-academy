@@ -10,7 +10,7 @@ export const metadata = { title: "Teachers" };
 export default async function TeachersPage({ searchParams }: { searchParams: Promise<{ deleted?: string; error?: string }> }) {
   await requireUser(["admin"]);
   const { deleted, error } = await searchParams;
-  const db = readDb();
+  const db = (await readDb());
 
   return (
     <div className="grid gap-8">

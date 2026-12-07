@@ -70,7 +70,7 @@ function CourseFields({ course, teachers }: { course?: Course; teachers: { id: s
 export default async function AdminCoursesPage({ searchParams }: { searchParams: Promise<{ deleted?: string }> }) {
   await requireUser(["admin"]);
   const { deleted } = await searchParams;
-  const db = readDb();
+  const db = (await readDb());
 
   return (
     <div className="grid gap-8">

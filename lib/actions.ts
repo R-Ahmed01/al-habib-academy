@@ -68,12 +68,12 @@ export async function signup(_prev: ActionState, formData: FormData): Promise<Ac
   if (!isEmail(email)) return { error: "That email does not look right." };
   if (password.length < 8) return { error: "Use at least 8 characters for the password." };
   if (!platform) return { error: "Choose where you would like lessons to happen." };
-  if (readDb().users.some((user) => user.email === email || user.username === username)) {
+  if ((await readDb()).users.some((user) => user.email === email || user.username === username)) {
     return { error: "That username or email is already in use. Log in instead." };
   }
 
   const id = nid("usr");
-  updateDb((db) => {
+  await updateDb((db) => {
     db.users.push({
       id,
       role: "student",
@@ -96,7 +96,7 @@ export async function login(_prev: ActionState, formData: FormData): Promise<Act
   const password = str(formData, "password");
   const next = safeNext(str(formData, "next"));
   if (!isEmail(email)) return { error: "Enter the email on the account." };
-  const user = readDb().users.find((item) => item.email === email);
+  const user = (await readDb()).users.find((item) => item.email === email);
   if (!user || !verifyPassword(password, user.passwordHash)) {
     return { error: "Those details don’t match an Al Habib Academy account." };
   }
@@ -112,7 +112,7 @@ export async function logout() {
 export async function requestPasswordReset(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const email = str(formData, "email").toLowerCase();
   if (!isEmail(email)) return { error: "Enter the email on the account." };
-  const user = readDb().users.find((item) => item.email === email);
+  const user = (await readDb()).users.find((item) => item.email === email);
   if (!user) return { error: "We could not find an account with that email." };
 
   const token = createResetToken();
@@ -123,7 +123,7 @@ export async function requestPasswordReset(_prev: ActionState, formData: FormDat
   const subject = "Choose a new password";
   const body = `Al Habib Academy\nChoose a new password. This link works for one hour:\n${url}\n\nأكاديمية الحبيب\nاختر كلمة مرور جديدة. هذا الرابط يعمل لمدة ساعة:\n${url}`;
 
-  updateDb((db) => {
+  await updateDb((db) => {
     const now = Date.now();
     db.resets = db.resets.filter((item) => item.userId !== user.id && new Date(item.expiresAt).getTime() > now);
     db.resets.unshift({
@@ -148,11 +148,11 @@ export async function resetPassword(_prev: ActionState, formData: FormData): Pro
   const confirm = str(formData, "confirm");
   if (password.length < 8) return { error: "Use at least 8 characters." };
   if (password !== confirm) return { error: "Those passwords do not match." };
-  const current = activeReset(token);
+  const current = await activeReset(token);
   if (!current) return { error: "This link has expired. Request a new one." };
 
   let saved = false;
-  updateDb((db) => {
+  await updateDb((db) => {
     const hash = hashResetToken(token);
     const row = db.resets.find((item) => item.tokenHash === hash && new Date(item.expiresAt).getTime() > Date.now());
     const account = row ? db.users.find((item) => item.id === row.userId) : undefined;
@@ -171,9 +171,9 @@ export async function updateOwnPassword(_prev: ActionState, formData: FormData):
   const current = str(formData, "current");
   const next = str(formData, "next");
   if (next.length < 8) return { error: "Use at least 8 characters." };
-  const fresh = readDb().users.find((item) => item.id === user.id);
+  const fresh = (await readDb()).users.find((item) => item.id === user.id);
   if (!fresh || !verifyPassword(current, fresh.passwordHash)) return { error: "Current password is wrong." };
-  updateDb((db) => {
+  await updateDb((db) => {
     const row = db.users.find((item) => item.id === user.id);
     if (row) row.passwordHash = hashPassword(next);
   });
@@ -195,14 +195,14 @@ export async function submitTrial(_prev: ActionState, formData: FormData): Promi
   if (phone.length < 8) return { error: "Add a phone number so we can reach you." };
   if (!platform) return { error: "Choose WhatsApp, Teams, Zoom, or Google Meet." };
 
-  const db = readDb();
+  const db = (await readDb());
   if (courseId && !db.courses.some((course) => course.id === courseId && course.published)) {
     return { error: "Choose a course from the list." };
   }
   if (!trialTimeIsFree(db, courseId, preferredTime)) return { error: "That time has just gone. Pick another free time." };
 
   let saved = false;
-  updateDb((store) => {
+  await updateDb((store) => {
     if (!trialTimeIsFree(store, courseId, preferredTime)) return;
     saved = true;
     store.trials.unshift({
@@ -225,9 +225,9 @@ export async function submitTrial(_prev: ActionState, formData: FormData): Promi
 export async function enroll(formData: FormData) {
   const user = await requireUser(["student"]);
   const courseId = str(formData, "courseId");
-  const course = readDb().courses.find((item) => item.id === courseId && item.published);
+  const course = (await readDb()).courses.find((item) => item.id === courseId && item.published);
   if (!course) redirect("/courses");
-  updateDb((db) => {
+  await updateDb((db) => {
     const already = db.enrollments.some((item) => item.studentId === user.id && item.courseId === courseId);
     if (!already) {
       db.enrollments.push({
@@ -303,7 +303,7 @@ export async function bookSession(_prev: ActionState, formData: FormData): Promi
   const members = membersFrom(formData, format);
   if ("error" in members) return members;
 
-  const db = readDb();
+  const db = (await readDb());
   const teacher = db.teachers[0];
   if (!teacher) return { error: "No teacher is available yet." };
   const course =
@@ -323,7 +323,7 @@ export async function bookSession(_prev: ActionState, formData: FormData): Promi
 
   const bookingId = nid("bk");
   let saved = false;
-  updateDb((store) => {
+  await updateDb((store) => {
     const stillFree = upcomingSlots({
       availability: store.availability,
       bookings: store.bookings,
@@ -378,7 +378,7 @@ export async function bookSession(_prev: ActionState, formData: FormData): Promi
 export async function cancelBooking(formData: FormData) {
   const user = await requireUser();
   const bookingId = str(formData, "bookingId");
-  const db = readDb();
+  const db = (await readDb());
   const booking = db.bookings.find((item) => item.id === bookingId);
   if (!booking) redirect(homeFor(user.role));
   const owns = booking.studentId === user.id || booking.teacherId === user.teacherId || runsOffice(user);
@@ -386,7 +386,7 @@ export async function cancelBooking(formData: FormData) {
   if (booking.status !== "scheduled") redirect(homeFor(user.role));
   const hoursUntil = (new Date(booking.startsAt).getTime() - Date.now()) / (60 * 60 * 1000);
   if (user.role === "student" && hoursUntil < 12) redirect("/portal/sessions?locked=1");
-  updateDb((store) => {
+  await updateDb((store) => {
     const row = store.bookings.find((item) => item.id === bookingId);
     if (row && row.status === "scheduled") row.status = "cancelled";
   });
@@ -402,7 +402,7 @@ export async function updateProfile(_prev: ActionState, formData: FormData): Pro
   const platform = platformOf(str(formData, "platform"));
   if (name.length < 2) return { error: "Please add your name." };
   if (!platform) return { error: "Choose a preferred app." };
-  updateDb((db) => {
+  await updateDb((db) => {
     const row = db.users.find((item) => item.id === user.id);
     if (!row) return;
     row.name = name;
@@ -424,7 +424,7 @@ export async function markAttendance(formData: FormData) {
   const bookingId = str(formData, "bookingId");
   const attendance = str(formData, "attendance");
   if (attendance !== "present" && attendance !== "late" && attendance !== "absent") redirect("/teach");
-  updateDb((db) => {
+  await updateDb((db) => {
     const booking = db.bookings.find((item) => item.id === bookingId && (user.role === "developer" || item.teacherId === user.teacherId));
     if (!booking || booking.status === "cancelled") return;
     booking.attendance = attendance;
@@ -440,7 +440,7 @@ export async function saveLesson(_prev: ActionState, formData: FormData): Promis
   const meetingDetail = str(formData, "meetingDetail").slice(0, 500);
   const teacherNote = str(formData, "teacherNote").slice(0, 1000);
   let found = false;
-  updateDb((db) => {
+  await updateDb((db) => {
     const booking = db.bookings.find((item) => item.id === bookingId && (user.role === "developer" || item.teacherId === user.teacherId));
     if (!booking) return;
     found = true;
@@ -459,7 +459,7 @@ export async function updatePayment(formData: FormData) {
   if (paymentStatus !== "unpaid" && paymentStatus !== "paid" && paymentStatus !== "waived") {
     redirect(homeFor(user.role));
   }
-  updateDb((db) => {
+  await updateDb((db) => {
     const booking = db.bookings.find((item) => item.id === bookingId);
     if (!booking) return;
     booking.paymentStatus = paymentStatus;
@@ -477,7 +477,7 @@ export async function assignHomework(_prev: ActionState, formData: FormData): Pr
   const instructions = str(formData, "instructions");
   const due = str(formData, "due");
   if (!title || !instructions || !due) return { error: "Add a title, instructions, and a due date." };
-  const db = readDb();
+  const db = (await readDb());
   const course = db.courses.find((item) => item.id === courseId && (runsOffice(user) || item.teacherId === user.teacherId));
   if (!course) return { error: "Choose a course." };
   const student = db.users.find((item) => item.id === studentId && item.role === "student");
@@ -485,7 +485,7 @@ export async function assignHomework(_prev: ActionState, formData: FormData): Pr
   const teacherId = course.teacherId;
   const [year, month, day] = due.split("-").map(Number);
   if (!year || !month || !day) return { error: "Choose a due date." };
-  updateDb((store) => {
+  await updateDb((store) => {
     store.homework.unshift({
       id: nid("hw"),
       courseId,
@@ -510,7 +510,7 @@ export async function submitHomework(_prev: ActionState, formData: FormData): Pr
   const submission = str(formData, "submission").slice(0, 4000);
   if (submission.length < 2) return { error: "Write your answer before sending it." };
   let found = false;
-  updateDb((db) => {
+  await updateDb((db) => {
     const homework = db.homework.find((item) => item.id === homeworkId && item.studentId === user.id);
     if (!homework || homework.status === "reviewed") return;
     found = true;
@@ -528,7 +528,7 @@ export async function reviewHomework(_prev: ActionState, formData: FormData): Pr
   const feedback = str(formData, "feedback").slice(0, 2000);
   if (feedback.length < 2) return { error: "Leave a short comment for the student." };
   let found = false;
-  updateDb((db) => {
+  await updateDb((db) => {
     const homework = db.homework.find((item) => item.id === homeworkId && (runsOffice(user) || item.teacherId === user.teacherId));
     if (!homework) return;
     found = true;
@@ -552,7 +552,7 @@ export async function updateHomework(_prev: ActionState, formData: FormData): Pr
   const [year, month, day] = due.split("-").map(Number);
   if (!year || !month || !day) return { error: "Choose a due date." };
   let found = false;
-  updateDb((db) => {
+  await updateDb((db) => {
     const homework = db.homework.find((item) => item.id === homeworkId && (runsOffice(user) || item.teacherId === user.teacherId));
     if (!homework) return;
     found = true;
@@ -570,7 +570,7 @@ export async function updateHomework(_prev: ActionState, formData: FormData): Pr
 export async function deleteHomework(formData: FormData) {
   const user = await requireUser(["teacher", "admin"]);
   const homeworkId = str(formData, "homeworkId");
-  updateDb((db) => {
+  await updateDb((db) => {
     db.homework = db.homework.filter((item) => !(item.id === homeworkId && (runsOffice(user) || item.teacherId === user.teacherId)));
   });
   refresh("/teach/homework", "/portal/homework", "/portal", "/admin/homework");
@@ -578,7 +578,7 @@ export async function deleteHomework(formData: FormData) {
   redirect(referer.includes("/admin") ? "/admin/homework?deleted=1" : "/teach/homework?deleted=1");
 }
 
-function readCourseInput(formData: FormData): { error: string } | { value: Omit<import("./types").Course, "id" | "slug"> } {
+async function readCourseInput(formData: FormData): Promise<{ error: string } | { value: Omit<import("./types").Course, "id" | "slug"> }> {
   const title = str(formData, "title");
   const subject = str(formData, "subject");
   const level = str(formData, "level");
@@ -592,7 +592,7 @@ function readCourseInput(formData: FormData): { error: string } | { value: Omit<
   if (summary.length < 8) return { error: "Add a one-line summary." };
   if (!Number.isFinite(cost) || cost <= 0 || cost > 500) return { error: "Enter a session price in pounds." };
   if (![30, 45, 60, 90].includes(durationMinutes)) return { error: "Choose a session length." };
-  if (!readDb().teachers.some((teacher) => teacher.id === teacherId)) return { error: "Choose a teacher." };
+  if (!(await readDb()).teachers.some((teacher) => teacher.id === teacherId)) return { error: "Choose a teacher." };
   return {
     value: {
       title,
@@ -610,9 +610,9 @@ function readCourseInput(formData: FormData): { error: string } | { value: Omit<
 
 export async function createCourse(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireUser(["admin"]);
-  const parsed = readCourseInput(formData);
+  const parsed = await readCourseInput(formData);
   if ("error" in parsed) return parsed;
-  updateDb((db) => {
+  await updateDb((db) => {
     let slug = slugify(parsed.value.title);
     if (db.courses.some((course) => course.slug === slug)) slug = `${slug}-${nid("x").slice(-4)}`;
     db.courses.push({ id: nid("crs"), slug, ...parsed.value });
@@ -624,10 +624,10 @@ export async function createCourse(_prev: ActionState, formData: FormData): Prom
 export async function updateCourse(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireUser(["admin"]);
   const id = str(formData, "id");
-  const parsed = readCourseInput(formData);
+  const parsed = await readCourseInput(formData);
   if ("error" in parsed) return parsed;
   let found = false;
-  updateDb((db) => {
+  await updateDb((db) => {
     const course = db.courses.find((item) => item.id === id);
     if (!course) return;
     found = true;
@@ -652,9 +652,9 @@ export async function createTeacher(_prev: ActionState, formData: FormData): Pro
   if (!isEmail(email)) return { error: "That email does not look right." };
   if (password.length < 8) return { error: "Set a password of at least 8 characters." };
   if (!subjects.length) return { error: "Add at least one subject." };
-  if (readDb().users.some((user) => user.email === email)) return { error: "That email is already in use." };
+  if ((await readDb()).users.some((user) => user.email === email)) return { error: "That email is already in use." };
 
-  updateDb((db) => {
+  await updateDb((db) => {
     const userId = nid("usr");
     const teacherId = nid("tch");
     const user: User = {
@@ -707,7 +707,7 @@ export async function updateTeacher(_prev: ActionState, formData: FormData): Pro
   }
 
   let found = false;
-  updateDb((db) => {
+  await updateDb((db) => {
     const teacher = db.teachers.find((item) => item.id === id);
     if (!teacher) return;
     found = true;
@@ -732,7 +732,7 @@ export async function updateTeacher(_prev: ActionState, formData: FormData): Pro
 export async function deleteStudent(formData: FormData) {
   await requireUser(["admin"]);
   const id = str(formData, "id");
-  updateDb((db) => {
+  await updateDb((db) => {
     const student = db.users.find((user) => user.id === id && user.role === "student");
     if (!student) return;
     db.users = db.users.filter((user) => user.id !== id);
@@ -751,13 +751,13 @@ export async function deleteTeacher(formData: FormData) {
   await requireUser(["admin"]);
   const id = str(formData, "id");
   const alsoCourses = formData.get("alsoCourses") === "on";
-  const db = readDb();
+  const db = (await readDb());
   const teacher = db.teachers.find((item) => item.id === id);
   if (!teacher) redirect("/admin/teachers");
   const courseCount = db.courses.filter((course) => course.teacherId === id).length;
   if (courseCount > 0 && !alsoCourses) redirect("/admin/teachers?error=courses");
 
-  updateDb((store) => {
+  await updateDb((store) => {
     const current = store.teachers.find((item) => item.id === id);
     if (!current) return;
     const courseIds = new Set(store.courses.filter((course) => course.teacherId === id).map((course) => course.id));
@@ -779,7 +779,7 @@ export async function deleteTeacher(formData: FormData) {
 export async function deleteCourse(formData: FormData) {
   await requireUser(["admin"]);
   const id = str(formData, "id");
-  updateDb((db) => {
+  await updateDb((db) => {
     if (!db.courses.some((course) => course.id === id)) return;
     db.courses = db.courses.filter((course) => course.id !== id);
     db.enrollments = db.enrollments.filter((item) => item.courseId !== id);
@@ -791,7 +791,7 @@ export async function deleteCourse(formData: FormData) {
   redirect("/admin/courses?deleted=1");
 }
 
-function readStudentInput(formData: FormData, currentId = "") {
+async function readStudentInput(formData: FormData, currentId = "") {
   const name = str(formData, "name");
   const email = str(formData, "email").toLowerCase();
   const phone = str(formData, "phone");
@@ -802,10 +802,12 @@ function readStudentInput(formData: FormData, currentId = "") {
   if (!isEmail(email)) return { error: "That email does not look right." };
   if (!platform) return { error: "Choose a preferred app." };
   if (password && password.length < 8) return { error: "Passwords need at least 8 characters." };
-  if (readDb().users.some((user) => user.email === email && user.id !== currentId)) {
+  const db = await readDb();
+  if (db.users.some((user) => user.email === email && user.id !== currentId)) {
     return { error: "That email is already in use." };
   }
-  const courseIds = [...new Set(formData.getAll("courseId").map(String))].filter((id) => readDb().courses.some((course) => course.id === id));
+  const known = new Set(db.courses.map((course) => course.id));
+  const courseIds = [...new Set(formData.getAll("courseId").map(String))].filter((id) => known.has(id));
   return { value: { name, email, phone, yearGroup, platform, password, courseIds } };
 }
 
@@ -818,11 +820,11 @@ function replaceEnrollments(db: import("./types").Database, studentId: string, c
 
 export async function createStudent(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireUser(["admin"]);
-  const parsed = readStudentInput(formData);
+  const parsed = await readStudentInput(formData);
   if ("error" in parsed) return parsed;
   if (!parsed.value.password) return { error: "Set a password of at least 8 characters." };
   const id = nid("usr");
-  updateDb((db) => {
+  await updateDb((db) => {
     db.users.push({
       id,
       role: "student",
@@ -844,10 +846,10 @@ export async function createStudent(_prev: ActionState, formData: FormData): Pro
 export async function updateStudent(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireUser(["admin"]);
   const id = str(formData, "id");
-  const parsed = readStudentInput(formData, id);
+  const parsed = await readStudentInput(formData, id);
   if ("error" in parsed) return parsed;
   let found = false;
-  updateDb((db) => {
+  await updateDb((db) => {
     const student = db.users.find((user) => user.id === id && user.role === "student");
     if (!student) return;
     found = true;
@@ -880,7 +882,7 @@ function clashes(db: import("./types").Database, booking: { id?: string; student
   });
 }
 
-function readBookingInput(formData: FormData) {
+async function readBookingInput(formData: FormData) {
   const studentId = str(formData, "studentId");
   const courseId = str(formData, "courseId");
   const starts = londonFromLocal(str(formData, "startsAt"));
@@ -889,7 +891,7 @@ function readBookingInput(formData: FormData) {
   const status = str(formData, "status");
   const attendance = str(formData, "attendance");
   const paymentStatus = str(formData, "paymentStatus");
-  const db = readDb();
+  const db = (await readDb());
   const student = db.users.find((user) => user.id === studentId && user.role === "student");
   const course = db.courses.find((item) => item.id === courseId);
   if (!student) return { error: "Choose a student." };
@@ -921,10 +923,10 @@ function readBookingInput(formData: FormData) {
 
 export async function createBooking(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireUser(["admin"]);
-  const parsed = readBookingInput(formData);
+  const parsed = await readBookingInput(formData);
   if ("error" in parsed) return parsed;
-  if (clashes(readDb(), parsed.value)) return { error: "That student or teacher already has a lesson then." };
-  updateDb((db) => {
+  if (clashes((await readDb()), parsed.value)) return { error: "That student or teacher already has a lesson then." };
+  await updateDb((db) => {
     if (clashes(db, parsed.value)) return;
     db.bookings.push({
       id: nid("bk"),
@@ -937,7 +939,7 @@ export async function createBooking(_prev: ActionState, formData: FormData): Pro
       createdAt: new Date().toISOString(),
     });
   });
-  if (!readDb().bookings.some((item) => item.studentId === parsed.value.studentId && item.startsAt === parsed.value.startsAt)) {
+  if (!(await readDb()).bookings.some((item) => item.studentId === parsed.value.studentId && item.startsAt === parsed.value.startsAt)) {
     return { error: "That student or teacher already has a lesson then." };
   }
   refresh("/admin/bookings", "/portal", "/portal/sessions", "/teach");
@@ -947,11 +949,11 @@ export async function createBooking(_prev: ActionState, formData: FormData): Pro
 export async function updateBooking(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireUser(["admin"]);
   const id = str(formData, "id");
-  const parsed = readBookingInput(formData);
+  const parsed = await readBookingInput(formData);
   if ("error" in parsed) return parsed;
-  if (clashes(readDb(), { ...parsed.value, id })) return { error: "That student or teacher already has a lesson then." };
+  if (clashes((await readDb()), { ...parsed.value, id })) return { error: "That student or teacher already has a lesson then." };
   let found = false;
-  updateDb((db) => {
+  await updateDb((db) => {
     const booking = db.bookings.find((item) => item.id === id);
     if (!booking) return;
     if (clashes(db, { ...parsed.value, id })) return;
@@ -966,14 +968,14 @@ export async function updateBooking(_prev: ActionState, formData: FormData): Pro
 export async function deleteBooking(formData: FormData) {
   await requireUser(["admin"]);
   const id = str(formData, "id");
-  updateDb((db) => {
+  await updateDb((db) => {
     db.bookings = db.bookings.filter((item) => item.id !== id);
   });
   refresh("/admin/bookings", "/portal", "/portal/sessions", "/teach");
   redirect("/admin/bookings?deleted=1");
 }
 
-function readTrialInput(formData: FormData) {
+async function readTrialInput(formData: FormData) {
   const name = str(formData, "name");
   const email = str(formData, "email").toLowerCase();
   const phone = str(formData, "phone");
@@ -986,18 +988,18 @@ function readTrialInput(formData: FormData) {
   if (phone.length < 8) return { error: "Add a phone number." };
   if (!platform) return { error: "Choose an app." };
   if (preferredTime.length < 3) return { error: "Choose a free time." };
-  if (courseId && !readDb().courses.some((course) => course.id === courseId)) return { error: "Choose a course from the list." };
+  if (courseId && !(await readDb()).courses.some((course) => course.id === courseId)) return { error: "Choose a course from the list." };
   return { value: { name, email, phone, courseId, platform, preferredTime, message } };
 }
 
 export async function createTrial(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireUser(["admin"]);
-  const parsed = readTrialInput(formData);
+  const parsed = await readTrialInput(formData);
   if ("error" in parsed) return parsed;
-  if (!trialTimeIsFree(readDb(), parsed.value.courseId, parsed.value.preferredTime)) {
+  if (!trialTimeIsFree((await readDb()), parsed.value.courseId, parsed.value.preferredTime)) {
     return { error: "That time has just gone. Pick another free time." };
   }
-  updateDb((db) => {
+  await updateDb((db) => {
     db.trials.unshift({ id: nid("tr"), ...parsed.value, createdAt: new Date().toISOString() });
   });
   refresh("/admin/trials", "/admin");
@@ -1007,16 +1009,16 @@ export async function createTrial(_prev: ActionState, formData: FormData): Promi
 export async function updateTrial(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireUser(["admin"]);
   const id = str(formData, "id");
-  const parsed = readTrialInput(formData);
+  const parsed = await readTrialInput(formData);
   if ("error" in parsed) return parsed;
-  const current = readDb().trials.find((item) => item.id === id);
+  const current = (await readDb()).trials.find((item) => item.id === id);
   if (!current) return { error: "That trial request no longer exists." };
   const kept = parsed.value.preferredTime === current.preferredTime;
-  if (!kept && !trialTimeIsFree(readDb(), parsed.value.courseId, parsed.value.preferredTime)) {
+  if (!kept && !trialTimeIsFree((await readDb()), parsed.value.courseId, parsed.value.preferredTime)) {
     return { error: "That time has just gone. Pick another free time." };
   }
   let found = false;
-  updateDb((db) => {
+  await updateDb((db) => {
     const trial = db.trials.find((item) => item.id === id);
     if (!trial) return;
     found = true;
@@ -1030,7 +1032,7 @@ export async function updateTrial(_prev: ActionState, formData: FormData): Promi
 export async function deleteTrial(formData: FormData) {
   await requireUser(["admin"]);
   const id = str(formData, "id");
-  updateDb((db) => {
+  await updateDb((db) => {
     db.trials = db.trials.filter((item) => item.id !== id);
   });
   refresh("/admin/trials", "/admin");
@@ -1048,9 +1050,9 @@ export async function setLanguage(formData: FormData) {
 export async function apologizeForLesson(formData: FormData) {
   const user = await requireUser(["student"]);
   const bookingId = str(formData, "bookingId");
-  const booking = readDb().bookings.find((item) => item.id === bookingId && item.studentId === user.id);
+  const booking = (await readDb()).bookings.find((item) => item.id === bookingId && item.studentId === user.id);
   if (!booking || booking.status !== "scheduled" || !isLondonToday(booking.startsAt)) redirect("/portal/sessions");
-  updateDb((db) => {
+  await updateDb((db) => {
     const row = db.bookings.find((item) => item.id === bookingId && item.studentId === user.id);
     if (!row || row.status !== "scheduled" || !isLondonToday(row.startsAt)) return;
     row.status = "cancelled";
@@ -1065,10 +1067,10 @@ export async function apologizeForLesson(formData: FormData) {
   redirect("/portal/sessions?apologized=1");
 }
 
-function decide(bookingId: string, approval: Approval) {
-  const booking = readDb().bookings.find((item) => item.id === bookingId);
+async function decide(bookingId: string, approval: Approval) {
+  const booking = (await readDb()).bookings.find((item) => item.id === bookingId);
   if (!booking || booking.approval !== "pending") return;
-  updateDb((db) => {
+  await updateDb((db) => {
     const row = db.bookings.find((item) => item.id === bookingId);
     if (!row || row.approval !== "pending") return;
     const student = db.users.find((item) => item.id === row.studentId);
@@ -1098,14 +1100,14 @@ function decide(bookingId: string, approval: Approval) {
 
 export async function acceptBooking(formData: FormData) {
   const user = await requireUser(["admin", "teacher"]);
-  decide(str(formData, "bookingId"), "accepted");
+  await decide(str(formData, "bookingId"), "accepted");
   refresh("/admin", "/admin/bookings", "/portal", "/portal/sessions", "/teach");
   redirect("/admin?accepted=1");
 }
 
 export async function rejectBooking(formData: FormData) {
   const user = await requireUser(["admin", "teacher"]);
-  decide(str(formData, "bookingId"), "rejected");
+  await decide(str(formData, "bookingId"), "rejected");
   refresh("/admin", "/admin/bookings", "/portal", "/portal/sessions", "/portal/book", "/teach");
   redirect("/admin?rejected=1");
 }
@@ -1114,7 +1116,7 @@ export async function broadcastNotice(_prev: ActionState, formData: FormData): P
   await requireUser(["admin"]);
   const body = str(formData, "body").slice(0, 500);
   if (body.length < 2) return { error: "Write the message first." };
-  updateDb((db) => {
+  await updateDb((db) => {
     const students = db.users.filter((user) => user.role === "student");
     for (const student of students) {
       sendBoth(db, student, "Al Habib Academy", `Al Habib Academy / أكاديمية الحبيب\n${body}`, "");
@@ -1127,7 +1129,7 @@ export async function broadcastNotice(_prev: ActionState, formData: FormData): P
 
 export async function markNotificationsRead() {
   const user = await requireUser();
-  updateDb((db) => {
+  await updateDb((db) => {
     for (const note of db.notifications) {
       if (note.userId === user.id) note.read = true;
     }
@@ -1143,14 +1145,14 @@ export async function saveProgress(_prev: ActionState, formData: FormData): Prom
   const toAyah = Number(str(formData, "toAyah"));
   const status = str(formData, "status") as ProgressStatus;
   const note = str(formData, "note").slice(0, 500);
-  const student = readDb().users.find((item) => item.id === studentId && item.role === "student");
+  const student = (await readDb()).users.find((item) => item.id === studentId && item.role === "student");
   if (!student) return { error: "Choose a student." };
   if (surah.length < 2) return { error: "Name the surah." };
   if (!Number.isInteger(fromAyah) || !Number.isInteger(toAyah) || fromAyah < 1 || toAyah < fromAyah) {
     return { error: "Check the ayah numbers." };
   }
   if (status !== "learning" && status !== "memorized" && status !== "needs_revision") return { error: "Choose a status." };
-  updateDb((db) => {
+  await updateDb((db) => {
     db.progress.unshift({
       id: nid("prg"),
       studentId,
@@ -1180,14 +1182,14 @@ export async function payByCard(_prev: ActionState, formData: FormData): Promise
   if (!/^\d{4}$/.test(last4)) return { error: "Check the card number." };
   if (cardholder.length < 2) return { error: "Add the name on the card." };
 
-  const db = readDb();
+  const db = (await readDb());
   const booking = db.bookings.find((item) => item.id === bookingId && item.studentId === user.id);
   if (!booking || booking.status === "cancelled") return { error: "That lesson cannot be paid." };
   if (booking.paymentStatus === "paid") return { error: "This lesson is already paid." };
   const lesson = lessonById(booking.lessonKind);
   const amount = convertFromGbp(lesson?.gbp ?? db.courses.find((item) => item.id === booking.courseId)?.costPerSession ?? 25, currency);
 
-  updateDb((store) => {
+  await updateDb((store) => {
     const row = store.bookings.find((item) => item.id === bookingId && item.studentId === user.id);
     if (!row || row.paymentStatus === "paid" || row.status === "cancelled") return;
     row.paymentStatus = "paid";

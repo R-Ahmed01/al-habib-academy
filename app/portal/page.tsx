@@ -12,7 +12,7 @@ export const metadata = { title: "Your portal" };
 export default async function PortalHome() {
   const user = await requireUser(["student"]);
   const { lang, t } = await getLocale();
-  const db = readDb();
+  const db = (await readDb());
   const bookings = db.bookings.filter((item) => item.studentId === user.id);
   const upcoming = bookings
     .filter((item) => item.status === "scheduled")

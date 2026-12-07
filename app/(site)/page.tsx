@@ -33,7 +33,7 @@ const quotes = [
 
 export default async function HomePage() {
   const { lang, t } = await getLocale();
-  const db = readDb();
+  const db = (await readDb());
   const courses = db.courses.filter((course) => course.published);
   const [teacher, ...otherTeachers] = db.teachers;
   const days = teacher ? teachingDays(db.availability, teacher.id, lang) : [];
